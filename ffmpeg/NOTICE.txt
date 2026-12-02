@@ -1,0 +1,6 @@
+This folder contains ffmpeg.wasm (https://github.com/ffmpegwasm/ffmpeg.wasm):
+- ffmpeg.js and 814.ffmpeg.js: @ffmpeg/ffmpeg 0.12.10 (MIT).
+- ffmpeg-core.js: @ffmpeg/core 0.12.6 single-thread build of FFmpeg. The matching ffmpeg-core.wasm file is loaded on demand from the jsDelivr CDN (npm package @ffmpeg/core@0.12.6).
+  FFmpeg is licensed under LGPL/GPL (this build includes x264, GPL). Source code and build scripts:
+  https://github.com/ffmpegwasm/ffmpeg.wasm and https://ffmpeg.org/
+Loaded only when the user opens the video tool and chooses the advanced engine. Files are processed in the browser and never uploaded.
