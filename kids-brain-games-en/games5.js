@@ -120,9 +120,9 @@ reg('sudoku','puz',t('سودوكو الحيوانات','Animal Sudoku'),'green',
  if(rnd(2)){var tmp=sol[0];sol[0]=sol[1];sol[1]=tmp}
  var grid=sol.map(function(r){return r.slice()}),fixed=[],rem=[5,7,9,11,12][l],idx=sh([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]);for(var i=0;i<rem;i++)grid[Math.floor(idx[i]/4)][idx[i]%4]=-1;
  var sel=-1,miss=0,empties=rem;K.frame(id,l,t('كل صف وعمود وصندوق فيه الحيوانات الأربعة مرة واحدة','Each row, column and box has all four animals once'));
- function render(){var h='<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;width:100%;max-width:300px;padding:6px;background:#8d6bff;border-radius:18px">';
-  for(var r=0;r<4;r++)for(var c=0;c<4;c++){var v=grid[r][c],p=r*4+c;h+='<button class="sq'+(v>=0&&idx.indexOf(p)>=rem?' fx':'')+(p===sel?' sel':'')+'" data-p="'+p+'" style="'+(c===1?'margin-inline-end:5px;':'')+(r===1?'margin-bottom:5px;':'')+'">'+(v>=0?K.animal(an[v]):'')+'</button>'}
-  h+='</div><div style="display:flex;gap:10px">'+an.map(function(a,i){return '<button class="sq pal" data-v="'+i+'" style="width:64px">'+K.animal(a)+'</button>'}).join('')+'</div>';$('#stage').innerHTML=h;
+ function render(){var h='<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%;max-width:300px;box-sizing:border-box;padding:6px;background:#8d6bff;border-radius:18px">';
+  for(var r=0;r<4;r++)for(var c=0;c<4;c++){var v=grid[r][c],p=r*4+c;h+='<button class="sq'+(v>=0&&idx.indexOf(p)>=rem?' fx':'')+(p===sel?' sel':'')+'" data-p="'+p+'" style="'+(c===1?'box-shadow:5px 4px 0 -1px #5a2ec7;':'')+(r===1?'margin-bottom:0;':'')+'min-width:0;'+'">'+(v>=0?K.animal(an[v]):'')+'</button>'}
+  h+='</div><div style="display:flex;gap:10px">'+an.map(function(a,i){return '<button class="sq pal" data-v="'+i+'" style="width:64px;margin-top:10px">'+K.animal(a)+'</button>'}).join('')+'</div>';$('#stage').innerHTML=h;
   document.querySelectorAll('.sq:not(.pal)').forEach(function(b){b.onclick=function(){var p=+b.getAttribute('data-p');if(grid[Math.floor(p/4)][p%4]>=0)return;sel=p;K.sTap();render()}});
   document.querySelectorAll('.pal').forEach(function(b){b.onclick=function(){if(sel<0){K.sBad();return}var v=+b.getAttribute('data-v'),r=Math.floor(sel/4),c=sel%4;if(sol[r][c]===v){grid[r][c]=v;sel=-1;empties--;K.sOk();K.setProg(1-empties/rem);render();if(empties===0)K.later(function(){K.finish(id,l,stars(miss,1,4))},700)}else{miss++;K.sBad();K.react(false)}}})}
  render()});
