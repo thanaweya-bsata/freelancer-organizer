@@ -1,0 +1,97 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0B1F3A"><title>Convert images - ClearCut Studio</title><link rel="icon" href="icon.svg">
+<style>
+:root{--navy:#0B1F3A;--navy2:#10294b;--navy3:#16345f;--gold:#D4A83F;--teal:#1FA7A0;--ink:#e9eef6;--mut:#9fb0c8;--line:#24426d}
+*{box-sizing:border-box}body{margin:0;background:var(--navy);color:var(--ink);font:14px "Segoe UI",system-ui,Arial,sans-serif}
+header{display:flex;align-items:center;gap:10px;padding:10px 18px;background:linear-gradient(180deg,#0e2747,#0B1F3A);border-bottom:1px solid var(--line)}
+.mono{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:linear-gradient(145deg,#e7c35e,#b98c22);color:var(--navy);font-weight:900;font-size:20px}
+header b{font-size:16px}header small{display:block;color:var(--mut);font-size:11px}header .sp{flex:1}
+a.btn,button.btn{font:inherit;color:var(--ink);background:var(--navy3);border:1px solid var(--line);border-radius:9px;padding:9px 16px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn.gold{background:var(--gold);color:var(--navy);border-color:var(--gold);font-weight:700}.btn.teal{background:var(--teal);border-color:var(--teal);color:#06242a;font-weight:700}.btn[disabled]{opacity:.45;cursor:default}
+main{max-width:980px;margin:0 auto;padding:22px 16px 60px}h1{margin:0 0 4px;font-size:26px}p.sub{margin:0 0 18px;color:var(--mut)}
+.drop{border:2px dashed var(--line);border-radius:16px;padding:34px 16px;text-align:center;background:var(--navy2);cursor:pointer}.drop.over{border-color:var(--gold);background:#12315a}.drop b{font-size:17px}.drop span{display:block;color:var(--mut);margin-top:6px;font-size:12.5px}
+.ctrl{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;margin:18px 0;background:var(--navy2);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.ctrl h4{margin:0 0 6px;color:var(--gold);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.chips{display:flex;gap:6px}.chips button{background:var(--navy3);border:1px solid var(--line);color:var(--ink);border-radius:20px;padding:7px 16px;cursor:pointer;font:inherit}.chips button.on{background:var(--gold);color:var(--navy);border-color:var(--gold);font-weight:700}
+.q{min-width:220px}.q input{width:100%}.q output{color:var(--gold);font-weight:700;margin-inline-start:6px}
+table{width:100%;border-collapse:collapse;background:var(--navy2);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--mut);font-weight:600;font-size:12px}td.n{max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+td img{width:52px;height:40px;object-fit:cover;border-radius:6px;background:repeating-conic-gradient(#2a3f5f 0 25%,#1c2f4b 0 50%) 0 0/12px 12px;display:block}
+.ok{color:#79e0a3;font-weight:700}.bad{color:#ff8a8a}.sm{color:var(--mut);font-size:12px}
+.sum{margin:12px 0;color:var(--mut)}.sum b{color:var(--ink)}.row{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+</style></head><body>
+<header><div class="mono">M</div><div><b>ClearCut Studio</b><small>Mofed Digital Studio</small></div><div class="sp"></div><a class="btn" href="index.html?stay">Open the editor</a></header>
+<main>
+<h1>Convert images</h1><p class="sub">Convert JPG, PNG and WebP files to any of the three formats. One image or many. Runs on your device. Nothing is uploaded.</p>
+<div class="drop" id="drop"><b>Drop images here, or click to choose</b><span>JPG, PNG, WebP. HEIC opens only if your browser can read it (Safari can).</span></div>
+<input type="file" id="fin" accept="image/*,.heic,.heif" multiple hidden>
+<div class="ctrl">
+<div><h4>Output format</h4><div class="chips" id="fmts"><button data-f="png">PNG</button><button data-f="jpg" class="on">JPG</button><button data-f="webp">WebP</button></div></div>
+<div class="q" id="qw"><h4>Quality <output id="qo">90</output></h4><input type="range" id="q" min="40" max="100" value="90"></div>
+<div class="sm" id="fnote" style="flex:1;min-width:200px"></div>
+</div>
+<div class="row"><button class="btn gold" id="go" disabled>Convert all</button><button class="btn teal" id="zip" disabled>Download all as ZIP</button><button class="btn" id="clr" disabled>Clear list</button></div>
+<div class="sum" id="sum"></div>
+<table id="tbl" style="display:none"><thead><tr><th></th><th>File</th><th>Before</th><th>After</th><th>Change</th><th></th></tr></thead><tbody id="tb"></tbody></table>
+</main>
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s)};
+var items=[],fmt='jpg',MIME={png:'image/png',jpg:'image/jpeg',webp:'image/webp'};
+var kb=function(n){return n>=1048576?(n/1048576).toFixed(2)+' MB':Math.max(1,Math.round(n/1024))+' KB'};
+var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})};
+var NOTE={png:'PNG is lossless and keeps transparency. Files are usually larger.',jpg:'JPG is the smallest for photos. Transparent areas become white.',webp:'WebP is small and keeps transparency. Works in all current browsers.'};
+function sync(){document.querySelectorAll('#fmts button').forEach(function(b){b.classList.toggle('on',b.dataset.f===fmt)});$('#qw').style.display=fmt==='png'?'none':'';$('#fnote').textContent=NOTE[fmt]}
+function decode(f){return new Promise(function(res,rej){var u=URL.createObjectURL(f),i=new Image();i.onload=function(){res({img:i,url:u})};i.onerror=function(){URL.revokeObjectURL(u);rej(new Error('x'))};i.src=u})}
+async function add(files){
+ for(var k=0;k<files.length;k++){var f=files[k];var it={file:f,name:f.name,before:f.size,out:null,err:null,url:null,w:0,h:0};
+  try{var d=await decode(f);it.img=d.img;it.url=d.url;it.w=d.img.naturalWidth;it.h=d.img.naturalHeight}catch(e){it.err='Cannot open this file in your browser'}
+  items.push(it)}
+ render()}
+function render(){
+ $('#tbl').style.display=items.length?'':'none';
+ $('#tb').innerHTML=items.map(function(it,i){var after=it.out?kb(it.out.size):'-';var chg='-';if(it.out){var p=(it.out.size/it.before-1)*100;chg='<span class="'+(p<=0?'ok':'')+'">'+(p>0?'+':'')+p.toFixed(0)+'%</span>'}
+  return '<tr><td>'+(it.url?'<img src="'+it.url+'" alt="">':'')+'</td><td class="n" title="'+esc(it.name)+'">'+esc(it.name)+(it.w?'<div class="sm">'+it.w+' x '+it.h+' px</div>':'')+'</td><td>'+kb(it.before)+'</td><td>'+(it.err?'<span class="bad">'+esc(it.err)+'</span>':after)+'</td><td>'+chg+'</td><td>'+(it.out?'<button class="btn" data-dl="'+i+'">Download</button>':'')+'</td></tr>'}).join('');
+ var ok=items.filter(function(i){return !i.err}).length,done=items.filter(function(i){return i.out}).length;
+ $('#go').disabled=!ok;$('#zip').disabled=!done;$('#clr').disabled=!items.length;
+ if(done){var b=0,a=0;items.forEach(function(i){if(i.out){b+=i.before;a+=i.out.size}});$('#sum').innerHTML='<b>'+done+'</b> converted. Total before <b>'+kb(b)+'</b>, after <b>'+kb(a)+'</b>.'}else $('#sum').textContent=items.length?items.length+' file(s) ready. Pick a format and press Convert all.':''}
+function outName(n){return n.replace(/\.[^.]+$/,'')+'.'+(fmt==='jpg'?'jpg':fmt)}
+async function convertAll(){
+ $('#go').disabled=true;var q=Number($('#q').value)/100;
+ for(var i=0;i<items.length;i++){var it=items[i];if(it.err)continue;
+  var c=document.createElement('canvas');c.width=it.w;c.height=it.h;var x=c.getContext('2d');
+  if(fmt==='jpg'){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height)}x.drawImage(it.img,0,0);
+  it.out=await new Promise(function(r){c.toBlob(r,MIME[fmt],q)});it.outName=outName(it.name);it.outFmt=fmt;
+  if(!it.out||it.out.type!==MIME[fmt]&&fmt==='webp'){it.err='This browser cannot write '+fmt.toUpperCase();it.out=null}
+  render();await new Promise(function(r){setTimeout(r,0)})}
+ render()}
+function save(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(a.href)},3000)}
+/* tiny ZIP writer (store, no compression: images are already compressed) */
+var CT=(function(){var t=[];for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc(u){var c=0xFFFFFFFF;for(var i=0;i<u.length;i++)c=CT[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+async function makeZip(list){
+ var parts=[],cd=[],off=0,enc=new TextEncoder(),used={};
+ for(var i=0;i<list.length;i++){var nm=list[i].outName;if(used[nm]){var d=nm.lastIndexOf('.');nm=nm.slice(0,d)+'-'+(++used[nm])+nm.slice(d)}else used[nm]=1;
+  var data=new Uint8Array(await list[i].out.arrayBuffer()),nb=enc.encode(nm),cr=crc(data);
+  var lh=new DataView(new ArrayBuffer(30));lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(8,0,true);lh.setUint16(10,0,true);lh.setUint16(12,0x21,true);lh.setUint32(14,cr,true);lh.setUint32(18,data.length,true);lh.setUint32(22,data.length,true);lh.setUint16(26,nb.length,true);lh.setUint16(28,0,true);
+  parts.push(lh.buffer,nb,data);
+  var ch=new DataView(new ArrayBuffer(46));ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);ch.setUint16(10,0,true);ch.setUint16(12,0,true);ch.setUint16(14,0x21,true);ch.setUint32(16,cr,true);ch.setUint32(20,data.length,true);ch.setUint32(24,data.length,true);ch.setUint16(28,nb.length,true);ch.setUint32(42,off,true);
+  cd.push(ch.buffer,nb);off+=30+nb.length+data.length}
+ var cdSize=0;cd.forEach(function(p){cdSize+=p.byteLength||p.length});
+ var end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,list.length,true);end.setUint16(10,list.length,true);end.setUint32(12,cdSize,true);end.setUint32(16,off,true);
+ return new Blob(parts.concat(cd,[end.buffer]),{type:'application/zip'})}
+$('#drop').onclick=function(){$('#fin').click()};
+$('#fin').onchange=function(e){var f=[].slice.call(e.target.files);e.target.value='';add(f)};
+['dragover','dragenter'].forEach(function(ev){$('#drop').addEventListener(ev,function(e){e.preventDefault();$('#drop').classList.add('over')})});
+['dragleave','drop'].forEach(function(ev){$('#drop').addEventListener(ev,function(e){e.preventDefault();$('#drop').classList.remove('over')})});
+window.addEventListener('dragover',function(e){e.preventDefault()});
+window.addEventListener('drop',function(e){e.preventDefault();var f=[].slice.call(e.dataTransfer.files).filter(function(x){return /^image\//.test(x.type)||/\.(heic|heif)$/i.test(x.name)});if(f.length)add(f)});
+$('#fmts').onclick=function(e){var b=e.target.closest('button');if(!b)return;fmt=b.dataset.f;items.forEach(function(i){i.out=null;if(i.err&&/write/.test(i.err))i.err=null});sync();render()};
+$('#q').oninput=function(){$('#qo').textContent=$('#q').value;items.forEach(function(i){i.out=null});render()};
+$('#go').onclick=convertAll;
+$('#tb').onclick=function(e){var b=e.target.closest('[data-dl]');if(b){var it=items[b.dataset.dl];save(it.out,it.outName)}};
+$('#zip').onclick=async function(){var l=items.filter(function(i){return i.out});if(!l.length)return;save(await makeZip(l),'converted-images.zip')};
+$('#clr').onclick=function(){items.forEach(function(i){if(i.url)URL.revokeObjectURL(i.url)});items=[];render()};
+sync();
+})();
+</script></body></html>
