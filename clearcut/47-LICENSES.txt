@@ -1,0 +1,2 @@
+U2-Net (u2netp.onnx): Apache License 2.0, Xuebin Qin et al.
+ONNX Runtime Web: MIT License, Microsoft.
