@@ -98,7 +98,7 @@ function mk(role,code,ns){const ev=Emitter();const r={role,code,ns,on:ev.on,emit
  r.setState=o=>{r.state=o;r.seq++;if(r.conn&&r.conn.open)try{r.conn.send({k:'s',q:r.seq,d:o})}catch(e){}};
  r.close=()=>{r.closed=true;clearInterval(r.hb);try{r.conn&&r.conn.close()}catch(e){}try{r.peer&&r.peer.destroy()}catch(e){}r.status('closed')};
  r._wire=c=>{r.conn=c;r.lastRx=Date.now();
-  c.on('data',d=>{r.lastRx=Date.now();if(!d)return;if(d.k==='m')r.emit('msg',d.d);else if(d.k==='s')r.emit('state',d.d);else if(d.k==='p')try{c.send({k:'q'})}catch(e){}});
+  c.on('data',d=>{r.lastRx=Date.now();if(!d)return;if(d.k==='m')r.emit('msg',d.d);else if(d.k==='s'){r.lastState=d.d;r.emit('state',d.d)}else if(d.k==='p')try{c.send({k:'q'})}catch(e){}});
   c.on('close',()=>{if(r.conn===c&&!r.closed){r.status('reconnecting');if(role==='guest')r._retry()}});
   c.on('error',()=>{});
   };
@@ -144,18 +144,18 @@ store.lang=store.lang||'en';if(store.sound==null)store.sound=true;if(store.music
 function persist(){try{localStorage.setItem(SK,JSON.stringify(store))}catch(e){}}
 let lang='en';store.lang='en';
 const UI={
- title:{en:'Classic Games',ar:'ألعاب كلاسيكية'},
- studio:{en:'Mofed Digital Studio',ar:'موفيد ديجيتال ستوديو'},
- heroT:{en:'Classics, arcade and party games in one pack',ar:'كلاسيكيات وأركيد وسهرات في حزمة واحدة'},
- heroS:{en:'Play against the computer or with a friend. Works offline. Progress is saved on this device.',ar:'العب ضد الكمبيوتر أو مع صديق. بدون إنترنت. تقدمك محفوظ على جهازك.'},
- board:{en:'Board games',ar:'ألعاب الطاولة'},cards:{en:'Card games',ar:'ألعاب الورق'},puzzle:{en:'Puzzles',ar:'ألغاز'},arcade:{en:'Arcade',ar:'أركيد'},party:{en:'Party and friends',ar:'سهرات وأصحاب'},
- play:{en:'Play',ar:'ابدأ'},rules:{en:'Rules',ar:'القواعد'},back:{en:'Back',ar:'رجوع'},restart:{en:'Restart',ar:'من جديد'},close:{en:'Close',ar:'إغلاق'},
- again:{en:'Play again',ar:'العب مرة أخرى'},home:{en:'Home',ar:'الرئيسية'},
- win:{en:'You win!',ar:'فزت!'},lose:{en:'You lost',ar:'خسرت'},draw:{en:'Draw',ar:'تعادل'},
- record:{en:'Record',ar:'السجل'},w:{en:'W',ar:'فوز'},l:{en:'L',ar:'خسارة'},d:{en:'D',ar:'تعادل'},
- setup:{en:'Game setup',ar:'إعداد اللعبة'},
- sfx:{en:'Sound',ar:'الصوت'},music:{en:'Music',ar:'موسيقى'},
- continue:{en:'Continue',ar:'متابعة'}
+ title:'Classic Games',
+ studio:'Mofed Digital Studio',
+ heroT:'Classics, arcade and party games in one pack',
+ heroS:'Play against the computer or with a friend. Works offline. Progress is saved on this device.',
+ board:'Board games',cards:'Card games',puzzle:'Puzzles',arcade:'Arcade',party:'Party and friends',
+ play:'Play',rules:'Rules',back:'Back',restart:'Restart',close:'Close',
+ again:'Play again',home:'Home',
+ win:'You win!',lose:'You lost',draw:'Draw',
+ record:'Record',w:'W',l:'L',d:'D',
+ setup:'Game setup',
+ sfx:'Sound',music:'Music',
+ continue:'Continue'
 };
 const L=o=>o==null?'':(typeof o==='string'?o:(o[lang]||o.en));
 window.L=L;window.getLang=()=>lang;
@@ -195,25 +195,61 @@ function stat(id){return store.stats[id]||(store.stats[id]={w:0,l:0,d:0})}
 window.saveGet=(k)=>store.saves[k];window.saveSet=(k,v)=>{if(v===undefined)delete store.saves[k];else store.saves[k]=v;persist()};
 function home(){
  const cats=[['board',UI.board],['cards',UI.cards],['puzzle',UI.puzzle],['arcade',UI.arcade],['party',UI.party]];
- const root=h('div',{},topbar(),h('div',{class:'hero'},h('b',{},L(UI.heroT)),h('p',{},L(UI.heroS))));
+ const root=h('div',{},topbar(),h('div',{class:'hero'},h('b',{},L(UI.heroT)),h('p',{},L(UI.heroS)),G.some(x=>x.online)?h('button',{class:'btn sm',id:'joinroom',onclick:()=>lobbyJoin()},'Join a friend\'s room'):null));
  cats.forEach(([c,t])=>{const gs=G.filter(g=>g.cat===c);if(!gs.length)return;root.append(h('h2',{class:'cat'},L(t)));
   const grid=h('div',{class:'grid'});gs.forEach(g=>{const s=stat(g.id);const sv=store.saves[g.id+':cur'];
    grid.append(h('button',{class:'card','data-game':g.id,onclick:()=>{sfx('click');go({name:'setup',g})}},h('div',{html:g.icon}),h('div',{class:'n'},L(g.name)),h('div',{class:'s'},L(g.tag)),h('div',{class:'rec'},(s.w+s.l+s.d)?L(UI.record)+': '+s.w+L(UI.w)+' '+s.l+L(UI.l)+' '+s.d+L(UI.d):'')))});
   root.append(grid)});
- root.append(h('div',{class:'foot'},'© Mofed Digital Studio · '+(lang==='ar'?'كل الأكواد والرسومات أصلية':'All code and art original')));
+ root.append(h('div',{class:'foot'},'© Mofed Digital Studio · '+'All code and art original'));
  return root}
 function setup(g){
  const o=Object.assign({},g.defaults||{});const saved=store.saves[g.id+':opts'];if(saved)Object.assign(o,saved);
  const root=h('div',{},topbar());const p=h('div',{class:'panel'},h('h2',{},L(g.name)),h('div',{class:'s',style:'color:var(--mut)'},L(g.tag)));
  (g.options||[]).forEach(op=>{const chips=h('div',{class:'chips'});const draw=()=>{chips.innerHTML='';op.choices.forEach(c=>chips.append(h('button',{class:'chip'+(o[op.key]===c.v?' on':''),onclick:()=>{o[op.key]=c.v;sfx('click');draw()}},L(c.t))))};draw();p.append(h('div',{class:'opt'},h('label',{},L(op.label)),chips))});
- p.append(h('div',{class:'row'},h('button',{class:'btn gold',id:'startbtn',onclick:()=>{store.saves[g.id+':opts']=o;persist();sfx('click');go({name:'game',g,o:Object.assign({},o)})}},L(UI.play)),h('button',{class:'btn',onclick:()=>showRules(g)},L(UI.rules)),h('button',{class:'btn',onclick:()=>go({name:'home'})},L(UI.back))));
+ p.append(h('div',{class:'row'},h('button',{class:'btn gold',id:'startbtn',onclick:()=>{store.saves[g.id+':opts']=o;persist();sfx('click');go({name:'game',g,o:Object.assign({},o)})}},L(UI.play)),h('button',{class:'btn',onclick:()=>showRules(g)},L(UI.rules)),g.online?h('button',{class:'btn',id:'onlinebtn',onclick:()=>lobby(g)},'Play online'):null,h('button',{class:'btn',onclick:()=>go({name:'home'})},L(UI.back))));
  root.append(p);return root}
 function modal(inner){const m=h('div',{class:'modal',onclick:e=>{if(e.target===m)m.remove()}},h('div',{class:'box'},inner));document.body.append(m);return m}
 function showRules(g){const m=modal([h('h3',{},L(g.name)+' · '+L(UI.rules)),h('div',{html:L(g.rules)}),h('div',{class:'row'},h('button',{class:'btn gold',onclick:()=>m.remove()},L(UI.close)))])}
+
+/* ---------- two-phone rooms (host-authoritative screen mirror) ---------- */
+function pathOf(stage,t){const p=[];while(t&&t!==stage){const par=t.parentNode;if(!par)return null;p.unshift(Array.prototype.indexOf.call(par.children,t));t=par}return t===stage?p:null}
+function byPath(stage,p){let n=stage;for(const i of p){n=n&&n.children[i]}return n}
+function hostMirror(net,g,stage,st,api){
+ let tm=0;const push=()=>{tm=0;if(api.dead)return;try{net.setState({gid:g.id,h:stage.innerHTML,s:st.textContent})}catch(e){}};
+ const mo=new MutationObserver(()=>{if(!tm)tm=setTimeout(push,60)});mo.observe(stage,{subtree:true,childList:true,attributes:true,characterData:true});mo.observe(st,{subtree:true,childList:true,characterData:true});
+ push();
+ net.on('msg',m=>{if(api.dead||!m||!m.c)return;if(api.seat&&api.seat()===1){const n=byPath(stage,m.c);if(n){window.__inj=true;try{n.dispatchEvent(new MouseEvent('click',{bubbles:true}))}finally{window.__inj=false}}}});
+ net.on('open',push);
+ net.on('status',s=>{if(api.dead)return;if(s!=='connected'){st.textContent='Friend is reconnecting…'}else push()});
+ stage.addEventListener('click',e=>{if(window.__inj)return;if(api.seat&&api.seat()===1){e.stopPropagation();e.preventDefault();sfx('error')}},true);
+ return mo}
+function guestView(g,net,stage,st,api,root){
+ const r=root.querySelector('#restart');if(r)r.style.display='none';
+ stage.textContent='Waiting for the host…';
+ net.on('state',s=>{if(api.dead||!s)return;stage.innerHTML=s.h;st.textContent=s.s});
+ net.on('msg',m=>{if(api.dead||!m||!m.end)return;sfx('win');const mm=modal(h('div',{class:'win'},h('div',{class:'big'},'🏁'),h('h3',{},'Game over'),h('p',{},L(m.end.m||'')),h('div',{class:'row'},h('button',{class:'btn gold',onclick:()=>{mm.remove();net.close();go({name:'home'})}},L(UI.home)))))});
+ net.on('status',s=>{if(api.dead)return;if(s!=='connected')st.textContent='Reconnecting…'});
+ stage.addEventListener('click',e=>{const p=pathOf(stage,e.target);if(p){net.send({c:p});sfx('pick')}},true);
+ st.textContent='Connected. Waiting for the host…'}
+function lobby(g){
+ const err=h('div',{style:'color:#ff8a8a;min-height:18px'});const body=h('div',{});
+ const m=modal([h('h3',{},'Play with a friend online'),h('p',{style:'color:var(--mut);font-size:13px'},'Needs an internet connection on both phones. One phone creates a room and shares the 4-letter code. Single player stays fully offline.'),body,err]);
+ const menu=()=>{body.innerHTML='';err.textContent='';
+  body.append(h('div',{class:'row'},h('button',{class:'btn gold',onclick:create},'Create room'),h('button',{class:'btn',onclick:joinUI},'Join with code')),h('div',{class:'row'},h('button',{class:'btn sm',onclick:()=>m.remove()},L(UI.close))))};
+ function create(){if(!window.MDSNet||!MDSNet.supported()){err.textContent='Online play is not available here.';return}
+  body.innerHTML='Creating room…';
+  MDSNet.create({ns:'classics'}).then(room=>{body.innerHTML='';const o=Object.assign({},store.saves[g.id+':opts']||g.defaults||{},{mode:'2p'});if(g.id==='ludo')o.n=2;
+   body.append(h('div',{style:'font-size:13px;color:var(--mut)'},'Share this code'),h('div',{style:'font-size:44px;letter-spacing:8px;font-weight:800;color:#F8D078'},room.code),h('div',{style:'color:var(--mut)'},'Waiting for your friend to join…'),h('div',{class:'row'},h('button',{class:'btn sm',onclick:()=>{room.close();menu()}},'Cancel')));
+   let started=false;room.on('open',()=>{if(started)return;started=true;m.remove();go({name:'game',g,o:Object.assign(o,{net:room})})})}).catch(e=>{err.textContent='Could not create a room. Check your connection.';menu()})}
+ function joinUI(){body.innerHTML='';const inp=h('input',{maxlength:4,placeholder:'CODE',style:'font-size:30px;width:150px;text-align:center;letter-spacing:6px;text-transform:uppercase;padding:6px;border-radius:10px'});
+  body.append(inp,h('div',{class:'row'},h('button',{class:'btn gold',onclick:()=>{if(!window.MDSNet||!MDSNet.supported()){err.textContent='Online play is not available here.';return}err.textContent='Joining…';
+   MDSNet.join(inp.value,{ns:'classics'}).then(room=>{let started=false;const tryStart=s=>{if(started||!s)return;const gg=G.find(x=>x.id===s.gid);if(!gg)return;started=true;m.remove();go({name:'game',g:gg,o:{net:room,guest:true}});setTimeout(()=>{if(room.lastState)room.emit('state',room.lastState)},50)};room.on('state',tryStart);tryStart(room.lastState)}).catch(e=>{err.textContent=e.message==='notfound'?'No room with that code.':'Could not connect. Check your connection.'})}},'Join'),h('button',{class:'btn sm',onclick:menu},L(UI.back))))}
+ menu()}
+window.MDS_lobby=lobby;function lobbyJoin(){lobby(G.find(x=>x.online));setTimeout(()=>{const b=[...document.querySelectorAll('.modal button')].find(x=>x.textContent==='Join with code');b&&b.click()},0)}
 function game(g,o){
  let lastStatus=null;
  const st=h('div',{class:'status',id:'status'}),stage=h('div',{class:'stage'});
- const root=h('div',{},topbar(),h('div',{class:'bar'},h('button',{class:'btn sm',onclick:()=>go({name:'setup',g})},'← '+L(UI.back)),h('div',{class:'t'},L(g.name)),h('button',{class:'btn sm',onclick:()=>showRules(g)},'? '+L(UI.rules)),h('button',{class:'btn sm',id:'restart',onclick:()=>go({name:'game',g,o})},'↻ '+L(UI.restart))),st,stage);
+ const root=h('div',{},topbar(),h('div',{class:'bar'},h('button',{class:'btn sm',onclick:()=>{o.net&&o.net.close();go(o.net?{name:'home'}:{name:'setup',g})}},'← '+L(UI.back)),h('div',{class:'t'},L(g.name)),h('button',{class:'btn sm',onclick:()=>showRules(g)},'? '+L(UI.rules)),h('button',{class:'btn sm',id:'restart',onclick:()=>go({name:'game',g,o})},'↻ '+L(UI.restart))),st,stage);
  const api={
   status:t=>{lastStatus=t;st.textContent=L(t)},
   end:(res,msg)=>{const s=stat(g.id);if(res==='win')s.w++;else if(res==='lose')s.l++;else s.d++;persist();sfx(res==='win'?'win':res==='lose'?'lose':'good');
@@ -222,7 +258,11 @@ function game(g,o){
   onLang:null,timers:[]
  };
  api.later=(fn,ms)=>{const t=setTimeout(fn,ms);api.timers.push(t);return t};
- setTimeout(()=>{const inst=g.start(stage,o,api);cleanup=()=>{api.timers.forEach(clearTimeout);api.dead=true;inst&&inst.destroy&&inst.destroy()};api._relang=()=>{if(lastStatus)st.textContent=L(lastStatus);inst&&inst.relang&&inst.relang()}},0);
+ setTimeout(()=>{
+  if(o.net&&o.guest){guestView(g,o.net,stage,st,api,root);cleanup=()=>{api.dead=true};return}
+  let mo=null;if(o.net){const oe=api.end;api.end=(r,m)=>{try{o.net.send({end:{r,m:L(m)}})}catch(e){}oe(r,m)}}
+  const inst=g.start(stage,o,api);if(o.net)mo=hostMirror(o.net,g,stage,st,api);
+  cleanup=()=>{api.timers.forEach(clearTimeout);api.dead=true;mo&&mo.disconnect();inst&&inst.destroy&&inst.destroy()};api._relang=()=>{if(lastStatus)st.textContent=L(lastStatus);inst&&inst.relang&&inst.relang()}},0);
  window._api=api;return root}
 function go(v){if(cleanup){cleanup();cleanup=null}view=v;render();window.scrollTo(0,0)}
 function render(){const keep=cleanup;app.innerHTML='';let n;
@@ -241,12 +281,12 @@ window.addEventListener('DOMContentLoaded',()=>{});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 window.addEventListener('load',()=>{const m=/#g=([\w-]+)/.exec(location.hash);const g=m&&G.find(x=>x.id===m[1]);if(g){const o=Object.assign({},g.defaults||{});view={name:'game',g,o}}_render()});
 })();
-</script><script>registerGame({id:'backgammon',cat:'board',name:{en:'Backgammon',ar:'طاولة'},tag:{en:'Race your checkers home',ar:'سابق بالحجارة للبيت'},
+</script><script>registerGame({id:'backgammon',cat:'board',name:'Backgammon',tag:'Race your checkers home',
 icon:'<svg viewBox="0 0 120 70"><rect width="120" height="70" rx="8" fill="#205098"/><g fill="#F8D078"><path d="M6 4l8 30 8-30zM38 4l8 30 8-30zM70 4l8 30 8-30z"/></g><g fill="#fff"><path d="M22 66l8-30 8 30zM54 66l8-30 8 30zM86 66l8-30 8 30z"/></g><circle cx="14" cy="55" r="6" fill="#fff"/><circle cx="94" cy="14" r="6" fill="#101840" stroke="#F8D078"/></svg>',
-defaults:{mode:'cpu',level:2},
-options:[{key:'mode',label:{en:'Mode',ar:'النمط'},choices:[{v:'cpu',t:{en:'vs Computer',ar:'ضد الكمبيوتر'}},{v:'2p',t:{en:'2 Players',ar:'لاعبان'}}]},{key:'level',label:{en:'Difficulty',ar:'الصعوبة'},choices:[{v:1,t:{en:'Easy',ar:'سهل'}},{v:2,t:{en:'Medium',ar:'متوسط'}},{v:3,t:{en:'Hard',ar:'صعب'}}]}],
-rules:{en:'<ul><li>You are white. Move all 15 checkers around the board into your home (bottom right), then bear them off.</li><li>Roll two dice and move checkers by each number. Doubles give four moves.</li><li>Land on an empty point, your own point, or a point with a single enemy checker (a blot). Hitting a blot sends it to the bar.</li><li>Checkers on the bar must re-enter first. You cannot land on a point with 2 or more enemy checkers.</li><li>You must use as many dice as possible. Bear off only when all your checkers are home.</li><li>First to bear off all 15 wins. Tap a checker, then tap a highlighted point.</li></ul>',ar:'<ul><li>أنت الأبيض. حرّك الحجارة الـ15 حول اللوحة إلى بيتك (أسفل اليمين) ثم أخرجها.</li><li>ارمِ النردين وحرّك بكل رقم. الدوبلة تعطي أربع حركات.</li><li>يمكنك الوقوف على مكان فارغ أو لك أو فيه حجر واحد للخصم (فيُضرب ويذهب للمنتصف).</li><li>الحجر في المنتصف يجب أن يدخل أولاً. لا يمكنك الوقوف على مكان فيه حجران أو أكثر للخصم.</li><li>يجب استعمال أكبر عدد من النردين. لا تُخرج الحجارة إلا إذا صارت كلها في البيت.</li><li>أول من يُخرج 15 حجراً يفوز. اضغط حجراً ثم المكان المضيء.</li></ul>'},
-start(el,o,api){
+online:true,defaults:{mode:'cpu',level:2},
+options:[{key:'mode',label:'Mode',choices:[{v:'cpu',t:'vs Computer'},{v:'2p',t:'2 Players'}]},{key:'level',label:'Difficulty',choices:[{v:1,t:'Easy'},{v:2,t:'Medium'},{v:3,t:'Hard'}]}],
+rules:'<ul><li>You are white. Move all 15 checkers around the board into your home (bottom right), then bear them off.</li><li>Roll two dice and move checkers by each number. Doubles give four moves.</li><li>Land on an empty point, your own point, or a point with a single enemy checker (a blot). Hitting a blot sends it to the bar.</li><li>Checkers on the bar must re-enter first. You cannot land on a point with 2 or more enemy checkers.</li><li>You must use as many dice as possible. Bear off only when all your checkers are home.</li><li>First to bear off all 15 wins. Tap a checker, then tap a highlighted point.</li></ul>',
+start(el,o,api){api.seat=()=>S.turn===W?0:1;
 const W=1,B=-1;
 let S,sel=null,legal=[],played=[],dice=[],seqs=[],over=false,rolled=false,busy=false;
 const cpuB=o.mode==='cpu';
@@ -285,7 +325,7 @@ const rollBtn=h('button',{class:'btn gold',id:'roll',onclick:()=>{if(!rolled&&!o
 const undoBtn=h('button',{class:'btn',onclick:()=>{if(played.length&&!busy){sfx('click');const keep=played.length-1;replay(keep)}}},'');
 btns.append(rollBtn,undoBtn);wrap.append(svg,diceEl,btns);el.append(wrap);
 const PX=i=>{const col=i<12?11-i:i-12;return 40+col*60+(col>=6?60:0)};
-function txt(){rollBtn.textContent=L({en:'Roll dice',ar:'ارمِ النرد'});undoBtn.textContent=L({en:'Undo move',ar:'تراجع'})}
+function txt(){rollBtn.textContent=L('Roll dice');undoBtn.textContent=L('Undo move')}
 let base;
 function el2(n,a,p){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);(p||svg).append(e);return e}
 function draw(){svg.innerHTML='';el2('rect',{x:0,y:0,width:800,height:520,rx:14,fill:'#3b2a1a'});el2('rect',{x:20,y:20,width:700,height:480,fill:'#16306a'});el2('rect',{x:370,y:20,width:60,height:480,fill:'#3b2a1a'});el2('rect',{x:730,y:20,width:50,height:480,fill:'#0a1030',stroke:'#F8D078','stroke-opacity':.4});
@@ -305,13 +345,13 @@ function draw(){svg.innerHTML='';el2('rect',{x:0,y:0,width:800,height:520,rx:14,
 function chk(x,y,pl,hi,r){el2('circle',{cx:x,cy:y,r:r||19,fill:pl===W?'#f4f4f8':'#101840',stroke:hi?'#46e08a':(pl===W?'#9aa':'#F8D078'),'stroke-width':hi?5:2.5,'pointer-events':'none'});el2('circle',{cx:x,cy:y,r:(r||19)-7,fill:'none',stroke:pl===W?'#c8c8d4':'#205098','stroke-width':2,'pointer-events':'none'})}
 function drawDice(){diceEl.innerHTML='';if(!dice.length)return;const ds=dice[0]===dice[1]?[dice[0],dice[0],dice[0],dice[0]]:dice.slice();const used=played.map(m=>m.d);const u=used.slice();ds.forEach(d=>{const i=u.indexOf(d);let isU=false;if(i>=0){u.splice(i,1);isU=true}diceEl.append(h('div',{class:'die'+(isU?' used':'')},d))})}
 function nextMoves(){const k=played.length;const out=[];const seen=new Set();for(const sq of seqs){if(sq.path.length<=k)continue;let ok=true;for(let i=0;i<k;i++){const a=sq.path[i],b=played[i];if(a.f!==b.f||a.t!==b.t||a.d!==b.d){ok=false;break}}if(!ok)continue;const m=sq.path[k];const key=m.f+'|'+m.t+'|'+m.d;if(!seen.has(key)){seen.add(key);out.push(m)}}return out}
-function status(){if(over)return;const me=S.turn===W;const who=cpuB?(me?{en:'Your turn',ar:'دورك'}:{en:'Computer is thinking…',ar:'الكمبيوتر يفكر…'}):(me?{en:'White to play',ar:'دور الأبيض'}:{en:'Black to play',ar:'دور الأسود'});api.status(rolled?who:{en:(me?(cpuB?'Your turn':'White'):(cpuB?'Computer':'Black'))+': roll the dice',ar:(me?(cpuB?'دورك':'الأبيض'):(cpuB?'الكمبيوتر':'الأسود'))+': ارمِ النرد'});rollBtn.disabled=rolled||(cpuB&&S.turn===B)}
+function status(){if(over)return;const me=S.turn===W;const who=cpuB?(me?'Your turn':'Computer is thinking…'):(me?'White to play':'Black to play');api.status(rolled?who:(me?(cpuB?'Your turn':'White'):(cpuB?'Computer':'Black'))+': roll the dice');rollBtn.disabled=rolled||(cpuB&&S.turn===B)}
 function doRoll(){sfx('dice');dice=[1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6)];rolled=true;played=[];sel=null;startTurn()}
 function startTurn(){seqs=sequences(S,S.turn,dice);base=clone(S);legal=[];draw();status();
- if(!seqs.length){api.status({en:'No legal moves',ar:'لا توجد حركات'});busy=true;api.later(()=>{busy=false;endTurn()},1100);return}
+ if(!seqs.length){api.status('No legal moves');busy=true;api.later(()=>{busy=false;endTurn()},1100);return}
  if(cpuB&&S.turn===B){busy=true;api.later(()=>cpuPlay(),700)}}
 function cpuPlay(){if(api.dead)return;const pick=cpuPick(seqs,B);let i=0;const step=()=>{if(api.dead)return;if(i>=pick.path.length){busy=false;played=[];endTurn();return}const m=pick.path[i++];const hit=m.t!=='off'&&S.p[m.t]===1;S=apply(S,B,m);sfx(hit?'capture':'move');draw();api.later(step,550)};step()}
-function endTurn(){if(S.off[S.turn]===15){over=true;draw();api.end(cpuB?(S.turn===W?'win':'lose'):'win',cpuB?null:{en:(S.turn===W?'White':'Black')+' wins!',ar:'فاز '+(S.turn===W?'الأبيض':'الأسود')});return}
+function endTurn(){if(S.off[S.turn]===15){over=true;draw();api.end(cpuB?(S.turn===W?'win':'lose'):'win',cpuB?null:(S.turn===W?'White':'Black')+' wins!');return}
  S.turn=-S.turn;dice=[];rolled=false;played=[];sel=null;legal=[];seqs=[];draw();status();
  if(cpuB&&S.turn===B){busy=true;api.later(()=>{busy=false;doRoll()},600)}}
 function clickPoint(i){if(over||busy||!rolled)return;if(cpuB&&S.turn===B)return;const nm=nextMoves();
@@ -328,12 +368,12 @@ if(!cpuB||true){/* wait for roll */}
 return{relang(){txt();status()}}
 }});
 
-registerGame({id:'checkers',cat:'board',name:{en:'Checkers',ar:'ضامة'},tag:{en:'Jump and capture all pieces',ar:'اقفز والتهم كل القطع'},
+registerGame({id:'checkers',cat:'board',name:'Checkers',tag:'Jump and capture all pieces',
 icon:'<svg viewBox="0 0 120 70"><rect width="120" height="70" rx="8" fill="#101840"/><g fill="#205098"><rect x="10" y="5" width="25" height="20"/><rect x="60" y="5" width="25" height="20"/><rect x="35" y="25" width="25" height="20"/><rect x="85" y="25" width="25" height="20"/><rect x="10" y="45" width="25" height="20"/><rect x="60" y="45" width="25" height="20"/></g><circle cx="47" cy="35" r="9" fill="#F8D078"/><circle cx="22" cy="55" r="9" fill="#fff"/><circle cx="72" cy="15" r="9" fill="#fff"/></svg>',
-defaults:{mode:'cpu',level:2},
-options:[{key:'mode',label:{en:'Mode',ar:'النمط'},choices:[{v:'cpu',t:{en:'vs Computer',ar:'ضد الكمبيوتر'}},{v:'2p',t:{en:'2 Players',ar:'لاعبان'}}]},{key:'level',label:{en:'Difficulty',ar:'الصعوبة'},choices:[{v:1,t:{en:'Easy',ar:'سهل'}},{v:2,t:{en:'Medium',ar:'متوسط'}},{v:3,t:{en:'Hard',ar:'صعب'}}]}],
-rules:{en:'<ul><li>You play the gold pieces from the bottom. Pieces move one square diagonally forward on dark squares.</li><li>Jump over an enemy piece to capture it. You can chain several jumps in one turn.</li><li><b>Captures are mandatory.</b> If you can jump, you must.</li><li>A piece that reaches the far row becomes a king (marked with a crown) and can move and jump backward too.</li><li>You win when the opponent has no pieces or no legal move.</li><li>Tap a piece, then tap a highlighted square.</li></ul>',ar:'<ul><li>تلعب بالقطع الذهبية من الأسفل. القطعة تتحرك خطوة قطرية للأمام على المربعات الداكنة.</li><li>اقفز فوق قطعة الخصم لتأكلها. يمكنك تكرار القفز في نفس الدور.</li><li><b>الأكل إجباري.</b> إن استطعت القفز يجب أن تقفز.</li><li>القطعة التي تصل للصف الأخير تصبح ملكاً (عليها تاج) وتتحرك وتأكل للخلف أيضاً.</li><li>تفوز عندما لا يبقى للخصم قطع أو حركات.</li><li>اضغط قطعة ثم المربع المضيء.</li></ul>'},
-start(el,o,api){
+online:true,defaults:{mode:'cpu',level:2},
+options:[{key:'mode',label:'Mode',choices:[{v:'cpu',t:'vs Computer'},{v:'2p',t:'2 Players'}]},{key:'level',label:'Difficulty',choices:[{v:1,t:'Easy'},{v:2,t:'Medium'},{v:3,t:'Hard'}]}],
+rules:'<ul><li>You play the gold pieces from the bottom. Pieces move one square diagonally forward on dark squares.</li><li>Jump over an enemy piece to capture it. You can chain several jumps in one turn.</li><li><b>Captures are mandatory.</b> If you can jump, you must.</li><li>A piece that reaches the far row becomes a king (marked with a crown) and can move and jump backward too.</li><li>You win when the opponent has no pieces or no legal move.</li><li>Tap a piece, then tap a highlighted square.</li></ul>',
+start(el,o,api){api.seat=()=>turn===1?0:1;
 // board[r][c]: 1 gold man,2 gold king,-1 dark man,-2 dark king ; gold at bottom (rows 5-7) moves up (r-1)
 let bd,turn=1,sel=null,moves=[],over=false,busy=false,last=null;const cpuB=o.mode==='cpu';
 function init(){const b=[];for(let r=0;r<8;r++){b.push([]);for(let c=0;c<8;c++){let v=0;if((r+c)%2===1){if(r<3)v=-1;else if(r>4)v=1}b[r].push(v)}}return b}
@@ -372,21 +412,21 @@ function click(r,c){if(over||busy||(cpuB&&turn===-1))return;
  const all=genMoves(bd,turn);const mine=all.filter(m=>m.path[0][0]===r&&m.path[0][1]===c);
  if(mine.length){sel=[r,c];moves=mine;sfx('pick');draw()}else{sel=null;moves=[];draw();sfx('error')}}
 function play(m){busy=true;sel=null;moves=[];sfx(m.caps.length?'capture':'move');last=[m.path[0],m.path[m.path.length-1]];bd=applyM(bd,m,turn);turn=-turn;draw();busy=false;next()}
-function next(){const ms=genMoves(bd,turn);if(!ms.length){over=true;const winner=-turn;api.end(cpuB?(winner===1?'win':'lose'):'win',cpuB?null:{en:(winner===1?'Gold':'Dark')+' wins!',ar:'فاز '+(winner===1?'الذهبي':'الداكن')});return}
- api.status(cpuB?(turn===1?{en:'Your turn',ar:'دورك'}:{en:'Computer is thinking…',ar:'الكمبيوتر يفكر…'}):(turn===1?{en:'Gold to move',ar:'دور الذهبي'}:{en:'Dark to move',ar:'دور الداكن'}));
- if(ms[0].caps.length)api.status(cpuB&&turn===-1?{en:'Computer is thinking…',ar:'الكمبيوتر يفكر…'}:{en:'You must capture!',ar:'يجب أن تأكل!'});
+function next(){const ms=genMoves(bd,turn);if(!ms.length){over=true;const winner=-turn;api.end(cpuB?(winner===1?'win':'lose'):'win',cpuB?null:(winner===1?'Gold':'Dark')+' wins!');return}
+ api.status(cpuB?(turn===1?'Your turn':'Computer is thinking…'):(turn===1?'Gold to move':'Dark to move'));
+ if(ms[0].caps.length)api.status(cpuB&&turn===-1?'Computer is thinking…':'You must capture!');
  if(cpuB&&turn===-1){busy=true;api.later(()=>{if(api.dead)return;const m=cpuMove();busy=false;if(m)play(m)},650)}}
 bd=init();draw();next();return{relang(){next&&0}}
 }});
 
-registerGame({id:'ludo',cat:'board',name:{en:'Ludo',ar:'لودو'},tag:{en:'Roll a 6, race home, send rivals back',ar:'هات 6 وسابق للبيت'},
+registerGame({id:'ludo',cat:'board',name:'Ludo',tag:'Roll a 6, race home, send rivals back',
 icon:'<svg viewBox="0 0 120 70"><rect width="120" height="70" rx="8" fill="#101840"/><rect x="40" y="0" width="40" height="70" fill="#205098"/><rect x="0" y="22" width="120" height="26" fill="#205098"/><rect x="4" y="4" width="32" height="26" rx="5" fill="#e0524f"/><rect x="84" y="4" width="32" height="26" rx="5" fill="#46b86a"/><rect x="84" y="40" width="32" height="26" rx="5" fill="#F8D078"/><rect x="4" y="40" width="32" height="26" rx="5" fill="#4aa0f0"/></svg>',
-defaults:{n:4,mode:'cpu',level:2},
-options:[{key:'n',label:{en:'Players',ar:'عدد اللاعبين'},choices:[{v:2,t:'2'},{v:3,t:'3'},{v:4,t:'4'}]},{key:'mode',label:{en:'Mode',ar:'النمط'},choices:[{v:'cpu',t:{en:'You vs Computer',ar:'أنت ضد الكمبيوتر'}},{v:'2p',t:{en:'Pass and play',ar:'تبادل على جهاز واحد'}}]},{key:'level',label:{en:'Computer level',ar:'مستوى الكمبيوتر'},choices:[{v:1,t:{en:'Easy',ar:'سهل'}},{v:2,t:{en:'Medium',ar:'متوسط'}},{v:3,t:{en:'Hard',ar:'صعب'}}]}],
-rules:{en:'<ul><li>Each player has 4 tokens. Roll a <b>6</b> to bring a token out of the yard onto your start square.</li><li>Move tokens clockwise by the number rolled. A 6 gives you another roll.</li><li>Land on a rival token to send it back to its yard, unless it stands on a safe square (start squares and star squares).</li><li>After one lap, tokens turn into your coloured home column. You need the exact number to reach the centre.</li><li>The first player to bring all 4 tokens home wins.</li><li>Tap the roll button, then tap a glowing token to move it.</li></ul>',ar:'<ul><li>لكل لاعب 4 قطع. ارمِ <b>6</b> لإخراج قطعة من البيت إلى مربع البداية.</li><li>حرّك القطع باتجاه عقارب الساعة بعدد النرد. الـ6 تعطيك رمية أخرى.</li><li>إن وقفت على قطعة خصم أعدتها لبيتها، إلا إذا كانت على مربع آمن (البدايات والنجوم).</li><li>بعد لفة كاملة تدخل القطعة طريقها الملون نحو المركز. تحتاج الرقم المضبوط للوصول.</li><li>أول من يوصل قطعه الأربع يفوز.</li><li>اضغط زر الرمي ثم اضغط قطعة مضيئة لتحريكها.</li></ul>'},
-start(el,o,api){
+online:true,defaults:{n:4,mode:'cpu',level:2},
+options:[{key:'n',label:'Players',choices:[{v:2,t:'2'},{v:3,t:'3'},{v:4,t:'4'}]},{key:'mode',label:'Mode',choices:[{v:'cpu',t:'You vs Computer'},{v:'2p',t:'Pass and play'}]},{key:'level',label:'Computer level',choices:[{v:1,t:'Easy'},{v:2,t:'Medium'},{v:3,t:'Hard'}]}],
+rules:'<ul><li>Each player has 4 tokens. Roll a <b>6</b> to bring a token out of the yard onto your start square.</li><li>Move tokens clockwise by the number rolled. A 6 gives you another roll.</li><li>Land on a rival token to send it back to its yard, unless it stands on a safe square (start squares and star squares).</li><li>After one lap, tokens turn into your coloured home column. You need the exact number to reach the centre.</li><li>The first player to bring all 4 tokens home wins.</li><li>Tap the roll button, then tap a glowing token to move it.</li></ul>',
+start(el,o,api){api.seat=()=>turn;
 const TR=[[6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],[1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],[8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],[13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0]];
-const COL=['#e0524f','#46b86a','#F8D078','#4aa0f0'],NAMES=[{en:'Red',ar:'الأحمر'},{en:'Green',ar:'الأخضر'},{en:'Yellow',ar:'الأصفر'},{en:'Blue',ar:'الأزرق'}];
+const COL=['#e0524f','#46b86a','#F8D078','#4aa0f0'],NAMES=['Red','Green','Yellow','Blue'];
 const HC=[c=>[7,1+c],c=>[1+c,7],c=>[7,13-c],c=>[13-c,7]]; // home column cells idx0..4
 const YARD=[[[1.5,1.5],[1.5,3.5],[3.5,1.5],[3.5,3.5]],[[1.5,10.5],[1.5,12.5],[3.5,10.5],[3.5,12.5]],[[10.5,10.5],[10.5,12.5],[12.5,10.5],[12.5,12.5]],[[10.5,1.5],[10.5,3.5],[12.5,1.5],[12.5,3.5]]];
 const seats=o.n===2?[0,2]:o.n===3?[0,1,2]:[0,1,2,3];
@@ -415,14 +455,14 @@ function place(){// compute coordinates, offset stacked tokens
  const mv=new Set(hi.map(x=>x[0]+'_'+x[1]));
  for(const k in groups){const g=groups[k];g.forEach(([s,i,rc],j)=>{const n=g.length;const off=n>1?(j-(n-1)/2)*9:0;const e=tokEls[s+'_'+i];e.style.cx=(rc[1]*U+off)+'px';e.style.cy=(rc[0]*U+off*.5)+'px';e.setAttribute('cx',rc[1]*U+off);e.setAttribute('cy',rc[0]*U+off*.5);e.setAttribute('r',n>1?11:14);e.setAttribute('stroke',mv.has(s+'_'+i)?'#00ff88':'#101840');e.setAttribute('stroke-width',mv.has(s+'_'+i)?5:3);e.style.cursor=mv.has(s+'_'+i)?'pointer':'default';e.parentNode.append(e)})}
  }
-function txt(){rb.textContent=L({en:'Roll dice',ar:'ارمِ النرد'})}
-function stat(){if(over)return;const nm=NAMES[turn];api.status(isCpu(turn)?{en:nm.en+' (computer) is playing…',ar:nm.ar+' (الكمبيوتر) يلعب…'}:{en:(o.mode==='cpu'?'Your turn':nm.en+"'s turn")+(rolled?': pick a token':': roll the dice'),ar:(o.mode==='cpu'?'دورك':'دور '+nm.ar)+(rolled?': اختر قطعة':': ارمِ النرد')});rb.disabled=rolled||busy||isCpu(turn);rb.style.display=isCpu(turn)?'none':''}
+function txt(){rb.textContent=L('Roll dice')}
+function stat(){if(over)return;const nm=NAMES[turn];api.status(isCpu(turn)?nm+' (computer) is playing…':(o.mode==='cpu'?'Your turn':nm+"'s turn")+(rolled?': pick a token':': roll the dice'));rb.disabled=rolled||busy||isCpu(turn);rb.style.display=isCpu(turn)?'none':''}
 function showDie(){dEl.innerHTML='';if(roll)dEl.append(h('div',{class:'die roll',style:'background:'+COL[turn]+';color:#101840'},roll))}
 function doRoll(){if(over||rolled||busy||isCpu(turn))return;rollNow()}
 function rollNow(){roll=1+Math.floor(Math.random()*6);sfx('dice');rolled=true;showDie();
  const lg=legalFor(turn,roll);hi=isCpu(turn)?[]:lg.map(i=>[turn,i]);place();stat();
  if(roll===6)sixes++;else sixes=0;
- if(sixes>=3){api.status({en:'Three sixes in a row: turn lost',ar:'ثلاث ستات متتالية: ضاع الدور'});sixes=0;busy=true;api.later(()=>{busy=false;endTurn(false)},1200);return}
+ if(sixes>=3){api.status('Three sixes in a row: turn lost');sixes=0;busy=true;api.later(()=>{busy=false;endTurn(false)},1200);return}
  if(!lg.length){busy=true;api.later(()=>{busy=false;endTurn(false)},900);return}
  if(isCpu(turn)){busy=true;api.later(()=>{busy=false;cpuPick(lg)},700)}else if(lg.length===1&&o.mode!=='x'){/* wait for tap (clear choice) */}}
 function danger(s,absI){// count enemy tokens within 6 behind absI
@@ -437,7 +477,7 @@ function clickTok(s,i){if(over||busy||!rolled||s!==turn||isCpu(turn))return;if(!
 function move(s,i){hi=[];const p=pos[s][i];const np=p===-1?0:p+roll;let cap=false;pos[s][i]=np;const a=absIdx(s,np);
  if(a>=0&&!SAFE.has(a)){seats.forEach(t=>{if(t===s)return;pos[t].forEach((q,j)=>{if(absIdx(t,q)===a){pos[t][j]=-1;cap=true}})})}
  sfx(cap?'capture':np===56?'good':'move');place();
- if(pos[s].every(p=>p===56)){over=true;api.end(o.mode==='cpu'?(s===0?'win':'lose'):'win',o.mode==='cpu'?null:{en:NAMES[s].en+' wins!',ar:'فاز '+NAMES[s].ar});return}
+ if(pos[s].every(p=>p===56)){over=true;api.end(o.mode==='cpu'?(s===0?'win':'lose'):'win',o.mode==='cpu'?null:NAMES[s]+' wins!');return}
  busy=true;api.later(()=>{busy=false;endTurn(roll===6||cap===true&&false)},350)}
 function endTurn(again){rolled=false;hi=[];const keep=roll===6&&sixes<3&&again;if(!keep){sixes=0;let k=seats.indexOf(turn);turn=seats[(k+1)%seats.length]}roll=0;showDie();place();stat();if(isCpu(turn)){busy=true;api.later(()=>{busy=false;rollNow()},700)}}
 build();txt();place();stat();
@@ -446,10 +486,10 @@ return{relang(){txt();stat()}}
 
 registerGame({id:'reversi',cat:'board',name:'Reversi',tag:'Flip discs, own the board',
 icon:'<svg viewBox="0 0 120 70"><rect width="120" height="70" rx="8" fill="#1d7a4d"/><g stroke="#0a4a2c"><path d="M0 23H120M0 47H120M40 0V70M80 0V70"/></g><circle cx="20" cy="35" r="14" fill="#101840"/><circle cx="60" cy="35" r="14" fill="#fff"/><circle cx="100" cy="35" r="14" fill="#101840"/></svg>',
-defaults:{mode:'cpu',level:2},
+online:true,defaults:{mode:'cpu',level:2},
 options:[{key:'mode',label:'Mode',choices:[{v:'cpu',t:'vs Computer'},{v:'2p',t:'2 Players'}]},{key:'level',label:'Difficulty',choices:[{v:1,t:'Easy'},{v:2,t:'Medium'},{v:3,t:'Hard'}]}],
 rules:'<ul><li>You play dark discs and move first. Place a disc so it traps a straight line of enemy discs between your new disc and another of your discs. Trapped discs flip to your colour.</li><li>Every move must flip at least one disc. Green dots show legal moves.</li><li>If you have no legal move your turn is skipped.</li><li>The game ends when neither player can move. Most discs wins. Corners cannot be flipped, so they are very strong.</li></ul>',
-start(el,o,api){
+start(el,o,api){api.seat=()=>turn===1?0:1;
 const cpuW=o.mode==='cpu';let b=[],turn=1,over=false,busy=false,last=null;
 const D=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
 for(let r=0;r<8;r++)b.push(new Array(8).fill(0));b[3][3]=-1;b[4][4]=-1;b[3][4]=1;b[4][3]=1;
@@ -481,10 +521,10 @@ draw();next();return{}
 
 registerGame({id:'mancala',cat:'board',name:'Mancala',tag:'Sow seeds, capture and win the store',
 icon:'<svg viewBox="0 0 120 70"><rect width="120" height="70" rx="12" fill="#8a5a2a"/><rect x="6" y="14" width="14" height="42" rx="7" fill="#5a3410"/><rect x="100" y="14" width="14" height="42" rx="7" fill="#5a3410"/><g fill="#5a3410"><circle cx="35" cy="22" r="8"/><circle cx="55" cy="22" r="8"/><circle cx="75" cy="22" r="8"/><circle cx="35" cy="48" r="8"/><circle cx="55" cy="48" r="8"/><circle cx="75" cy="48" r="8"/></g><g fill="#F8D078"><circle cx="35" cy="48" r="3"/><circle cx="55" cy="46" r="3"/><circle cx="58" cy="50" r="3"/></g></svg>',
-defaults:{mode:'cpu',level:2},
+online:true,defaults:{mode:'cpu',level:2},
 options:[{key:'mode',label:'Mode',choices:[{v:'cpu',t:'vs Computer'},{v:'2p',t:'2 Players'}]},{key:'level',label:'Difficulty',choices:[{v:1,t:'Easy'},{v:2,t:'Medium'},{v:3,t:'Hard'}]}],
 rules:'<ul><li>Each side has 6 pits with 4 seeds each, and a store on the right. You play the bottom row.</li><li>Tap one of your pits. Its seeds are sown one by one counter-clockwise, including your own store but skipping the opponent store.</li><li>If your last seed lands in your store, you play again.</li><li>If your last seed lands in an empty pit on your side and the opposite pit has seeds, you capture both into your store.</li><li>When one side is empty, the other side puts its remaining seeds in their store. Most seeds wins.</li></ul>',
-start(el,o,api){
+start(el,o,api){api.seat=()=>turn;
 // pits 0-5 player A (bottom, left to right), 6 store A, 7-12 player B (top, right to left), 13 store B
 let p,turn=0,over=false,busy=false;const cpu=o.mode==='cpu';
 const init=()=>{const a=[];for(let i=0;i<14;i++)a.push(i===6||i===13?0:4);return a};
@@ -574,7 +614,7 @@ draw();status();return{}
 registerGame({id:'sudoku',cat:'puzzle',name:'Sudoku',tag:'Fill the grid, 1 to 9',
 icon:'<svg viewBox="0 0 120 70"><rect width="120" height="70" rx="8" fill="#fff"/><g stroke="#205098" stroke-width="1"><path d="M13 0V70M27 0V70M53 0V70M67 0V70M93 0V70M107 0V70M0 12H120M0 24H120M0 46H120M0 58H120"/></g><g stroke="#101840" stroke-width="2.5"><path d="M40 0V70M80 0V70M0 23H120M0 47H120"/></g><g fill="#101840" font-size="14" font-weight="700" font-family="sans-serif"><text x="4" y="18">5</text><text x="56" y="18">3</text><text x="30" y="42">8</text><text x="96" y="42">1</text><text x="70" y="64">9</text></g></svg>',
 defaults:{level:1,cont:0},
-options:[{key:'level',label:'Difficulty',choices:[{v:0,t:'Easy'},{v:1,t:'Medium'},{v:2,t:'Hard'}]}],
+options:[{key:'level',label:'Difficulty',choices:[{v:0,t:'Easy'},{v:1,t:'Medium'},{v:2,t:'Hard'}]},{key:'cont',label:'Start',choices:[{v:0,t:'New puzzle'},{v:1,t:'Continue saved puzzle (same level)'}]}],
 rules:'<ul><li>Fill every row, every column and every 3x3 box with the numbers 1 to 9, each exactly once.</li><li>Tap a cell, then tap a number. Tap the same number again or press Erase to clear it.</li><li>Wrong numbers that clash with the rule turn red.</li><li>Hint fills the selected cell (or a random empty one) with the right number. Hints are counted.</li><li>Your game is saved on this device automatically.</li></ul>',
 start(el,o,api){
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
