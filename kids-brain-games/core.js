@@ -2,6 +2,9 @@
 var K=window.K={games:[],S:null};
 var app=document.getElementById('app'),bg=document.getElementById('bg');
 var $=K.$=function(s,r){return (r||document).querySelector(s)};
+K.EN=document.documentElement.lang==='en';K.t=function(a,e){return K.EN?e:a};
+K.CATS=[{id:'adv',n:K.t('مغامرات','Adventures')},{id:'num',n:K.t('الأرقام والحساب','Numbers')},{id:'let',n:K.t('الحروف والكلمات','Letters & Words')},{id:'mem',n:K.t('الذاكرة','Memory')},{id:'foc',n:K.t('التركيز والسرعة','Focus & Speed')},{id:'shp',n:K.t('الأشكال والألوان','Shapes & Colors')},{id:'puz',n:K.t('الألغاز','Puzzles')}];
+K.catOf={platformer:'adv',count:'num',add:'num',order:'num',quick:'num',letters:'let',memory:'mem',simon:'mem',focus:'foc',odd:'foc',shapes:'shp',colors:'shp',patterns:'shp',shadow:'shp',puzzle:'puz'};
 var rnd=K.rnd=function(n){return Math.floor(Math.random()*n)};
 var pick=K.pick=function(a){return a[rnd(a.length)]};
 K.shuffle=function(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=rnd(i+1),t=a[i];a[i]=a[j];a[j]=t}return a};
@@ -192,8 +195,8 @@ K.startScreen=function(){
 };
 K.homeScreen=function(){
  K.clearAll();K.cur=null;K.theme('');
- var tot=0,h='<div class="top"><button class="icbtn" id="back">'+ico('back')+'</button><div class="chip">اختر لعبتك</div><span style="width:54px"></span></div><div class="hello"><div class="o">'+owl()+'</div><div class="say" id="hsay">مرحبًا يا بطل! أنا بوبو. اختر لعبة!</div></div><div class="worlds">';
- K.games.forEach(function(g,i){var t=total(g.id);tot+=t;h+='<button class="world pin" data-g="'+g.id+'" style="background:'+g.col+';--i:'+Math.min(i,8)+'"><div class="ic">'+g.icon()+'</div><b>'+g.name+'</b><div class="bar"><i style="width:'+Math.round(t/15*100)+'%"></i></div><small>'+starSvg(true)+N(t)+' / '+N(15)+'</small></button>'});
+ var tot=0,h='<div class="top"><button class="icbtn" id="back">'+ico('back')+'</button><div class="chip">اختر لعبتك</div><span style="width:54px"></span></div><div class="hello"><div class="o">'+owl()+'</div><div class="say" id="hsay">مرحبًا يا بطل! أنا بوبو. اختر لعبة!</div></div><div class="wl" id="wl">';
+ K.CATS.forEach(function(c){var gs=K.games.filter(function(g){return (g.cat||K.catOf[g.id])===c.id});if(!gs.length)return;h+='<h3 class="cat">'+c.n+'</h3><div class="worlds">';gs.forEach(function(g,i){var t=total(g.id);tot+=t;h+='<button class="world pin" data-g="'+g.id+'" style="background:'+g.col+';--i:'+Math.min(i,8)+'"><div class="ic">'+g.icon()+'</div><b>'+g.name+'</b><div class="bar"><i style="width:'+Math.round(t/15*100)+'%"></i></div><small>'+starSvg(true)+N(t)+' / '+N(15)+'</small></button>'});h+='</div>'});
  h+='</div>';show(h);
  $('#hsay').textContent='مجموع نجومك: '+N(tot)+' من '+N(K.games.length*15)+'. اختر لعبة!';
  $('#back').onclick=function(){K.sTap();K.startScreen()};
