@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0B1F3A"><title>Mofed Art Studio</title>
+<link rel="stylesheet" href="style.css"></head>
+<body class="desktop">
+<div id="intro"><div class="logo">M</div></div>
+<div id="app">
+<header>
+ <div class="logo">M</div><div class="title"><span data-i="app"></span><small data-i="sub"></small></div><div class="sp"></div>
+ <button class="hb" id="bUndo"></button><button class="hb" id="bRedo"></button><button class="hb" id="bNew"></button>
+ <button class="hb" id="bPages"></button><button class="hb" id="bStick"></button><button class="hb" id="bGal"></button>
+ <button class="hb" id="bMus"></button><button class="hb" id="bSnd"></button><button class="hb" id="bLang"></button><button class="hb gold" id="bSave"></button>
+</header>
+<main>
+ <aside class="panel" id="left">
+  <h4 data-i="tools"></h4><div class="tools" id="bTools"></div>
+  <div class="row"><div id="sizeDot"><i></i></div><input type="range" id="size" min="2" max="80"></div>
+  <button class="chip" id="symBtn">◧◨ <span data-i="sym"></span></button>
+  <h4 style="margin-top:12px" data-i="brushes"></h4><div class="brushes" id="brushes"></div>
+ </aside>
+ <section id="center"><div id="stage"><canvas id="paint"></canvas><canvas id="tmp"></canvas><canvas id="lines"></canvas><div id="cur"></div></div></section>
+ <aside class="panel" id="right">
+  <h4 data-i="palette"></h4><div class="cur"><div id="curCol"></div><input type="color" id="picker" title="custom"><span style="font-size:12px;font-weight:700" data-i="custom"></span></div>
+  <div class="pal" id="pal" style="margin-top:10px"></div>
+  <h4 style="margin-top:12px" data-i="recent"></h4><div class="pal" id="recent"></div>
+ </aside>
+ <nav id="dock"><button data-p="left"></button><button data-p="right"></button></nav>
+</main></div>
+<div class="modal" id="mPages"><div class="sheet"><div class="sh"><h2 data-i="pageTitle"></h2><button class="hb x"></button></div><div class="tabs" id="pTabs"></div><div class="sb" id="pGrid"></div></div></div>
+<div class="modal" id="mStick"><div class="sheet"><div class="sh"><h2 data-i="stTitle"></h2><button class="hb x"></button></div><div class="tabs" id="sTabs"></div><div class="sb stg" id="sGrid"></div></div></div>
+<div class="modal" id="mGal"><div class="sheet gal"><div class="sh"><h2 data-i="galTitle"></h2><span class="chip on" id="gCount"></span><button class="hb x"></button></div><div class="sb" id="gGrid"></div></div></div>
+<div id="toast"></div><canvas id="fx"></canvas>
+<script>window.BUILD='desktop'</script><script src="voices.js"></script><script src="stickers.js"></script><script src="art.js"></script><script src="app.js"></script>
+</body></html>
