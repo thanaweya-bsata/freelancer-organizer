@@ -56,7 +56,7 @@ stamp:()=>{tone(520,.08,'triangle',.12,1040);setTimeout(()=>tone(780,.12,'sine',
 /* music + voice */
 const PH={en:['Great job!','Wow, beautiful colours!','You are a real artist!','Amazing!','Keep going, you are doing great!','Super!','That looks fantastic!','Well done!',"Let's draw something wonderful!",'Your picture is saved. Hooray!'],
 ar:['برافو عليك!','ألوان جميلة أوي!','إنت فنان حقيقي!','رائع!','كمّل، إنت بتبدع!','ممتاز!','الرسمة تجنن!','أحسنت!','يلا نرسم حاجة حلوة!','رسمتك اتحفظت. هيييه!']};
-const music=new Audio('music.mp3');music.loop=true;music.volume=.28;music.preload='auto';
+const music=new Audio(window.MUSICB?'data:audio/mpeg;base64,'+window.MUSICB:'music.mp3');music.loop=true;music.volume=.28;music.preload='auto';
 let musicOn=true,musicStarted=false,vAudio=null,lastVoice=0,voiceCount=0;
 try{const m=JSON.parse(localStorage.getItem('mas_set')||'{}');if(m.music===false)musicOn=false;if(m.voice===false)S.voice=false}catch(e){}
 function startMusic(){if(musicStarted)return;musicStarted=true;if(S.snd&&musicOn)music.play().catch(()=>{musicStarted=false})}
