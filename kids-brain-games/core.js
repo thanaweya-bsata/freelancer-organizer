@@ -162,11 +162,12 @@ K.raf=function(f){raf=requestAnimationFrame(f)};
 var show=K.show=function(html,cls){app.innerHTML='<div class="scr '+(cls||'')+'">'+html+'</div>';K.sWhoosh()};
 K.reg=function(g){K.games.push(g)};
 var total=function(id){return prog(id).reduce(function(a,b){return a+b},0)};
-function toggles(){return '<div class="settings"><button class="icbtn'+(S.music?'':' off')+'" id="tm">'+ico('music')+'الموسيقى</button><button class="icbtn'+(S.sfx?'':' off')+'" id="ts">'+ico('sound')+'المؤثرات</button><button class="icbtn" id="td">'+(S.arabic?'١٢٣':'123')+'</button></div>'}
+function toggles(){return '<div class="settings"><button class="icbtn'+(S.music?'':' off')+'" id="tm">'+ico('music')+'الموسيقى</button><button class="icbtn'+(S.sfx?'':' off')+'" id="ts">'+ico('sound')+'المؤثرات</button><button class="icbtn" id="td">'+(S.arabic?'١٢٣':'123')+'</button><button class="icbtn" id="tl">'+K.t('English','العربية')+'</button></div>'}
 function bindToggles(re){
  $('#tm').onclick=function(){S.music=!S.music;K.save();ac();K.musicStart();if(musicG)musicG.gain.value=S.music?1:0;re()};
  $('#ts').onclick=function(){S.sfx=!S.sfx;K.save();ac();K.sTap();re()};
  $('#td').onclick=function(){S.arabic=!S.arabic;K.save();K.sTap();re()};
+ $('#tl').onclick=function(){K.sTap();location.href=window.KOTHER||'./'};
 }
 // install
 var deferred=null;
