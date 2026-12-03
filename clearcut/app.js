@@ -691,8 +691,8 @@
     if (session) return session;
     busy(t('loadingModel'), 0.1);
     await loadScript('ort.js'); busy(t('loadingModel'), 0.3);
-    await loadScript('ortwasm.js'); busy(t('loadingModel'), 0.55);
-    await loadScript('model.js'); busy(t('loadingModel'), 0.75);
+    for (const f of ["ortwasm_p1.js", "ortwasm_p2.js", "ortwasm_p3.js", "ortwasm_p4.js", "ortwasm_p5.js", "ortwasm_p6.js", "ortwasm_p7.js", "ortwasm_p8.js", "ortwasm_p9.js", "ortwasm_p10.js"]) await loadScript(f); busy(t('loadingModel'), 0.55);
+    for (const f of ["model_p1.js", "model_p2.js", "model_p3.js", "model_p4.js", "model_p5.js"]) await loadScript(f); busy(t('loadingModel'), 0.75);
     const url = URL.createObjectURL(new Blob([b64ToBytes(window.__ORT_WASM)], { type: 'application/wasm' }));
     ort.env.wasm.numThreads = 1; ort.env.wasm.proxy = false;
     ort.env.wasm.wasmPaths = { 'ort-wasm.wasm': url, 'ort-wasm-simd.wasm': url, 'ort-wasm-threaded.wasm': url, 'ort-wasm-simd-threaded.wasm': url };
