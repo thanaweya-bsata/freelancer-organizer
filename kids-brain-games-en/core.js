@@ -11,8 +11,8 @@ K.shuffle=function(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=rnd(i+1),t
 
 // ---------- settings + progress
 var S=K.S={sfx:true,music:true,arabic:false,p:{}};
-try{var sv=JSON.parse(localStorage.getItem('kbg_en1')||'null');if(sv){S.sfx=sv.sfx!==false;S.music=sv.music!==false;S.p=sv.p||{}}}catch(e){}
-K.save=function(){try{localStorage.setItem('kbg_en1',JSON.stringify(S))}catch(e){}};
+try{var sv=JSON.parse(localStorage.getItem('kbg_v3')||'null');if(sv){S.sfx=sv.sfx!==false;S.music=sv.music!==false;S.p=sv.p||{}}}catch(e){}
+K.save=function(){try{localStorage.setItem('kbg_v3',JSON.stringify({sfx:S.sfx,music:S.music,p:S.p}))}catch(e){}};
 function prog(id){if(!S.p[id])S.p[id]=[0,0,0,0,0];return S.p[id]}
 K.prog=prog;
 var DIG='0123456789';
@@ -162,10 +162,11 @@ K.raf=function(f){raf=requestAnimationFrame(f)};
 var show=K.show=function(html,cls){app.innerHTML='<div class="scr '+(cls||'')+'">'+html+'</div>';K.sWhoosh()};
 K.reg=function(g){K.games.push(g)};
 var total=function(id){return prog(id).reduce(function(a,b){return a+b},0)};
-function toggles(){return '<div class="settings"><button class="icbtn'+(S.music?'':' off')+'" id="tm">'+ico('music')+'Music</button><button class="icbtn'+(S.sfx?'':' off')+'" id="ts">'+ico('sound')+'Sounds</button></div>'}
+function toggles(){return '<div class="settings"><button class="icbtn'+(S.music?'':' off')+'" id="tm">'+ico('music')+'Music</button><button class="icbtn'+(S.sfx?'':' off')+'" id="ts">'+ico('sound')+'Sounds</button><button class="icbtn" id="tl">'+K.t('English','العربية')+'</button></div>'}
 function bindToggles(re){
  $('#tm').onclick=function(){S.music=!S.music;K.save();ac();K.musicStart();if(musicG)musicG.gain.value=S.music?1:0;re()};
  $('#ts').onclick=function(){S.sfx=!S.sfx;K.save();ac();K.sTap();re()};
+ $('#tl').onclick=function(){K.sTap();location.href=window.KOTHER||'./'};
 }
 // install
 var deferred=null;
